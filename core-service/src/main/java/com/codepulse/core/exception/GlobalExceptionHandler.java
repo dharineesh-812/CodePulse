@@ -1,9 +1,12 @@
 package com.codepulse.core.exception;
 
+import com.codepulse.core.integration.common.ExternalApiException;
+import com.codepulse.core.mentorship.exception.MentorshipException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -48,6 +51,25 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), request, Map.of());
     }
 
+    @ExceptionHandler(MentorshipException.class)
+    public ResponseEntity<ApiErrorResponse> handleMentorship(MentorshipException ex, HttpServletRequest request) {
+        return build(ex.getStatus(), ex.getCode(), ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleOptimisticLock(
+            ObjectOptimisticLockingFailureException ex,
+            HttpServletRequest request
+    ) {
+        return build(
+                HttpStatus.CONFLICT,
+                "INVALID_MENTORSHIP_TRANSITION",
+                "This mentorship request was already updated by another operation",
+                request,
+                Map.of()
+        );
+    }
+
     @ExceptionHandler(ProfileNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleProfileNotFound(ProfileNotFoundException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "PROFILE_NOT_FOUND", ex.getMessage(), request, Map.of());
@@ -71,6 +93,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ForbiddenOperationException.class, AccessDeniedException.class})
     public ResponseEntity<ApiErrorResponse> handleForbidden(RuntimeException ex, HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, "FORBIDDEN", ex.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(ExternalApiException.class)
+    public ResponseEntity<ApiErrorResponse> handleExternalApi(ExternalApiException ex, HttpServletRequest request) {
+        int code = ex.getHttpStatus() == null ? HttpStatus.SERVICE_UNAVAILABLE.value() : ex.getHttpStatus();
+        HttpStatus status = switch (code) {
+            case 404 -> HttpStatus.NOT_FOUND;
+            case 429 -> HttpStatus.TOO_MANY_REQUESTS;
+            default -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return build(status, ex.getCode(), ex.getMessage(), request, Map.of());
     }
 
     @ExceptionHandler(UpstreamServiceException.class)

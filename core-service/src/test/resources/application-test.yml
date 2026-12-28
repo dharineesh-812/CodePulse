@@ -30,3 +30,24 @@ codepulse:
       issuer: codepulse-auth
       audience: codepulse-api
       public-key-path: classpath-test-override
+    integrations:
+      leetcode:
+        enabled: false
+        base-url: http://leetcode.test/graphql
+        connect-timeout: PT1S
+        read-timeout: PT1S
+        cache-ttl: PT5M
+        rate-limit-per-minute: 20
+        max-retries: 1
+        retry-backoff: PT0.01S
+        max-concurrent: 2
+      geeksforgeeks:
+        enabled: false
+        base-url: http://gfg.test/potd
+        connect-timeout: PT1S
+        read-timeout: PT1S
+        cache-ttl: PT5M
+        rate-limit-per-minute: 20
+        max-retries: 1
+        retry-backoff: PT0.01S
+        max-concurrent: 2

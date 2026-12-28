@@ -65,6 +65,23 @@ codepulse:
       enabled: ${SCHEDULER_ENABLED:false}
       timezone: ${SCHEDULER_TIMEZONE:Asia/Kolkata}
     integrations:
-      mock-enabled: ${INTEGRATION_MOCK_ENABLED:true}
-      leetcode-graphql-url: ${LEETCODE_GRAPHQL_URL:https://leetcode.com/graphql}
-      gfg-potd-url: ${GFG_POTD_URL:https://www.geeksforgeeks.org/problem-of-the-day}
+      leetcode:
+        enabled: ${LEETCODE_INTEGRATION_ENABLED:false}
+        base-url: ${LEETCODE_BASE_URL:https://leetcode.com/graphql}
+        connect-timeout: ${LEETCODE_CONNECT_TIMEOUT:PT3S}
+        read-timeout: ${LEETCODE_READ_TIMEOUT:PT8S}
+        cache-ttl: ${LEETCODE_CACHE_TTL:PT15M}
+        rate-limit-per-minute: ${LEETCODE_RATE_LIMIT:20}
+        max-retries: ${LEETCODE_MAX_RETRIES:2}
+        retry-backoff: ${LEETCODE_RETRY_BACKOFF:PT0.25S}
+        max-concurrent: ${LEETCODE_MAX_CONCURRENT:4}
+      geeksforgeeks:
+        enabled: ${GFG_INTEGRATION_ENABLED:false}
+        base-url: ${GFG_BASE_URL:https://www.geeksforgeeks.org/problem-of-the-day}
+        connect-timeout: ${GFG_CONNECT_TIMEOUT:PT3S}
+        read-timeout: ${GFG_READ_TIMEOUT:PT8S}
+        cache-ttl: ${GFG_CACHE_TTL:PT30M}
+        rate-limit-per-minute: ${GFG_RATE_LIMIT:10}
+        max-retries: ${GFG_MAX_RETRIES:2}
+        retry-backoff: ${GFG_RETRY_BACKOFF:PT0.25S}
+        max-concurrent: ${GFG_MAX_CONCURRENT:2}

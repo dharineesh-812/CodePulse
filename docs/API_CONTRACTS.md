@@ -48,26 +48,34 @@ All API responses use JSON (`Content-Type: application/json`). Protected endpoin
 | `GET` | `/api/student/stats` | — | `200 OK` lifetime solved, difficulty counts, weekly/monthly solved, streak (nullable), `lastSyncedAt`, data coverage |
 | `GET` | `/api/student/reports/weekly` | `?weekStart=YYYY-MM-DD` (optional) | `200 OK` weekly report JSON |
 | `GET` | `/api/student/reports/monthly` | `?year=YYYY&month=MM` (optional) | `200 OK` monthly report JSON |
-| `POST` | `/api/student/mentor/request` | `{ mentorEmail }` | `201 Created` `PENDING` request |
-| `GET` | `/api/student/mentor` | — | `200 OK` active mentor and/or pending request |
-| `DELETE` | `/api/student/mentor` | — | `204 No Content` cancels `PENDING` or revokes `ACCEPTED` |
+| `POST` | `/api/student/mentor/request` | `{ mentorEmail }` | `201 Created` `PENDING` request (rate-limited, checks completed profile & mentor eligibility) |
+| `GET` | `/api/student/mentor` | — | `200 OK` `{ currentStatus, activeMentor, pendingRequest, latestEndedRequest }` |
+| `DELETE` | `/api/student/mentor/requests/{requestId}` | — | `200 OK` transitions student-owned `PENDING` request to `CANCELLED` |
+| `DELETE` | `/api/student/mentor` | — | `200 OK` transitions active `ACCEPTED` mentorship to `REVOKED` (immediate access revocation) |
+| `GET` | `/api/student/mentor/history` | `?page=0&size=10` | `200 OK` paginated mentorship history for authenticated student |
 
 ### Mentor Endpoints (`ROLE_MENTOR`)
 | Method | Endpoint | Request / Query | Response |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/mentor/overview` | — | `200 OK` assigned count, active count, needing attention, weekly total, period comparisons |
-| `GET` | `/api/mentor/requests` | — | `200 OK` list of `PENDING` student requests |
-| `PATCH` | `/api/mentor/requests/{id}/accept` | — | `200 OK` updates to `ACCEPTED` |
-| `PATCH` | `/api/mentor/requests/{id}/reject` | — | `200 OK` updates to `REJECTED` |
-| `GET` | `/api/mentor/students` | `?search=` (optional) | `200 OK` assigned (`ACCEPTED`) students summary |
+| `GET` | `/api/mentor/overview` | — | `200 OK` assigned count, active count, needing attention, weekly total, period comparisons *(Phase 9)* |
+| `GET` | `/api/mentor/requests` | `?page=0&size=10` | `200 OK` paginated `PENDING` requests addressed to authenticated mentor |
+| `PATCH` | `/api/mentor/requests/{id}/accept` | — | `200 OK` atomic transition to `ACCEPTED` (revalidates mentor & student exclusivity) |
+| `PATCH` | `/api/mentor/requests/{id}/reject` | — | `200 OK` transitions mentor-owned `PENDING` request to `REJECTED` |
+| `GET` | `/api/mentor/students` | `?search=&page=0&size=10` | `200 OK` paginated active (`ACCEPTED`) students searched by name or LeetCode username |
+| `GET` | `/api/mentor/students/{id}` | — | `200 OK` active assigned student details (`403 ACCESS_DENIED` otherwise) |
+| `DELETE` | `/api/mentor/students/{id}` | — | `200 OK` transitions active mentorship to `REVOKED` |
 | `GET` | `/api/mentor/students/{id}/reports/weekly` | `?weekStart=YYYY-MM-DD` | `200 OK` weekly report (403 if not actively assigned) |
 | `GET` | `/api/mentor/students/{id}/reports/monthly` | `?year=YYYY&month=MM` | `200 OK` monthly report (403 if not actively assigned) |
 
-### Questions & Unsubscribe Endpoints
+### Questions, Student LeetCode & Unsubscribe Endpoints
 | Method | Endpoint | Auth | Response |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/questions/daily` | Bearer | `200 OK` today's LeetCode & GFG questions (metadata + link) |
-| `GET` | `/api/subscriptions/unsubscribe` | Signed Token `?token=` | `200 OK` disables email for token's platform & returns confirmation page/JSON |
+| `GET` | `/api/questions/daily` | Bearer | `200 OK` `{ leetcode, geeksforgeeks }` independent daily challenge objects |
+| `GET` | `/api/questions/daily/leetcode` | Bearer | `200 OK` LeetCode daily challenge (`stale`, `contentAvailability`, metadata, URL) |
+| `GET` | `/api/questions/daily/geeksforgeeks` | Bearer | `200 OK` GFG Problem of the Day (`stale`, `contentAvailability`, metadata, URL) |
+| `POST` | `/api/student/leetcode/verify` | `ROLE_STUDENT` (rate-limited) | `200 OK` `{ username, status: FOUND\|NOT_FOUND\|UNAVAILABLE, publicProfileExists, message, checkedAt }` |
+| `GET` | `/api/student/leetcode/stats` | `ROLE_STUDENT` | `200 OK` cached normalized `LeetCodeProfileStats` (no fabricated missing data) |
+| `GET` | `/api/subscriptions/unsubscribe` | Signed Token `?token=` | *(Phase 6)* disables email for token's platform |
 | `GET` | `/actuator/health` | Public | `200 OK` `{ status: "UP" }` |
 
 ---

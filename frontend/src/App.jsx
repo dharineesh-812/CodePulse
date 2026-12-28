@@ -1,10 +1,14 @@
-import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
-import { Code2, Mail, BarChart3, Users, LogOut } from 'lucide-react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Code2, Mail, BarChart3, Users } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import RoleProtectedRoute from './components/RoleProtectedRoute';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import ProfileSetup from './pages/student/ProfileSetup';
+import MyMentor from './pages/student/MyMentor';
+import DailyChallenges from './pages/student/DailyChallenges';
+import StudentRequests from './pages/mentor/StudentRequests';
+import MyStudents from './pages/mentor/MyStudents';
 
 function HomePage() {
   const { isAuthenticated, user } = useAuth();
@@ -19,7 +23,7 @@ function HomePage() {
           <nav className="flex items-center gap-3">
             {isAuthenticated ? (
               <Link
-                to={user?.role === 'MENTOR' ? '/mentor/ready' : '/student/onboarding'}
+                to={user?.role === 'MENTOR' ? '/mentor/requests' : '/student/onboarding'}
                 className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
               >
                 Open workspace
@@ -81,36 +85,6 @@ function HomePage() {
   );
 }
 
-function MentorReadyPage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-
-  async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
-  }
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6">
-        <h1 className="text-lg font-semibold text-slate-900">Mentor Account Verified</h1>
-        <p className="mt-2 text-xs leading-5 text-slate-600">
-          Signed in as <span className="font-medium text-slate-900">{user?.email}</span>.
-          Mentorship workflows and the full mentor dashboard will arrive in Phases 4 and 9.
-        </p>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="mt-4 inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <LogOut className="h-3.5 w-3.5" />
-          Logout
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function App() {
   return (
     <AuthProvider>
@@ -128,10 +102,38 @@ export default function App() {
             }
           />
           <Route
+            path="/student/challenges"
+            element={
+              <RoleProtectedRoute allowedRoles={['STUDENT']}>
+                <DailyChallenges />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/mentor"
+            element={
+              <RoleProtectedRoute allowedRoles={['STUDENT']}>
+                <MyMentor />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
             path="/mentor/ready"
+            element={<Navigate to="/mentor/requests" replace />}
+          />
+          <Route
+            path="/mentor/requests"
             element={
               <RoleProtectedRoute allowedRoles={['MENTOR']}>
-                <MentorReadyPage />
+                <StudentRequests />
+              </RoleProtectedRoute>
+            }
+          />
+          <Route
+            path="/mentor/students"
+            element={
+              <RoleProtectedRoute allowedRoles={['MENTOR']}>
+                <MyStudents />
               </RoleProtectedRoute>
             }
           />

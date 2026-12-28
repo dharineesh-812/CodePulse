@@ -87,30 +87,44 @@ Indexes: `idx_refresh_tokens_user_id`, `ux_refresh_tokens_hash`.
 | `mentor_user_id` | `VARCHAR(36)` | NOT NULL | Logical ref to Auth `users.id` |
 | `mentor_name` | `VARCHAR(120)` | NOT NULL | Cached display name |
 | `mentor_email` | `VARCHAR(255)` | NOT NULL | Cached mentor email |
-| `status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `ACCEPTED`, `REJECTED`, `REVOKED` |
-| `requested_at` | `TIMESTAMPTZ` | NOT NULL | Creation time |
-| `responded_at` | `TIMESTAMPTZ` | NULL | Accept/reject timestamp |
-| `ended_at` | `TIMESTAMPTZ` | NULL | Cancel/revoke timestamp |
+| `status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `ACCEPTED`, `REJECTED`, `CANCELLED`, `REVOKED` *(V3)* |
+| `requested_at` | `TIMESTAMPTZ` | NOT NULL | Creation time (UTC) |
+| `responded_at` | `TIMESTAMPTZ` | NULL | Accept/reject timestamp (UTC) |
+| `ended_at` | `TIMESTAMPTZ` | NULL | Cancel/revoke timestamp (UTC) |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL *(V3)* | Last mutation time (UTC) |
+| `version` | `BIGINT` | NOT NULL DEFAULT 0 *(V3)* | JPA `@Version` optimistic lock |
 
-**Concurrency-safe PostgreSQL partial unique indexes:**
-- `CREATE UNIQUE INDEX ux_mentor_students_one_active ON mentor_students (student_id) WHERE status = 'ACCEPTED';`
-- `CREATE UNIQUE INDEX ux_mentor_students_one_pending ON mentor_students (student_id) WHERE status = 'PENDING';`
+**Indexes & concurrency-safe PostgreSQL partial unique indexes:**
+- `CREATE UNIQUE INDEX ux_mentor_students_one_active ON mentor_students (student_id) WHERE status = 'ACCEPTED';` *(V1)*
+- `CREATE UNIQUE INDEX ux_mentor_students_one_pending ON mentor_students (student_id) WHERE status = 'PENDING';` *(V1)*
+- `CREATE INDEX idx_mentor_students_mentor_status ON mentor_students (mentor_user_id, status);` *(V1)*
+- `CREATE INDEX idx_mentor_students_student_requested ON mentor_students (student_id, requested_at DESC);` *(V3)*
 
 ### `daily_questions`
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | PK | Question ID |
 | `platform` | `VARCHAR(20)` | NOT NULL | `LEETCODE` or `GEEKSFORGEEKS` |
-| `external_id` | `VARCHAR(100)` | NULL | Platform slug/ID |
+| `external_id` | `VARCHAR(100)` | NULL | Platform ID |
 | `title` | `VARCHAR(255)` | NOT NULL | Problem title |
-| `difficulty` | `VARCHAR(30)` | NOT NULL | `EASY`, `MEDIUM`, `HARD`, etc. |
-| `problem_html` | `TEXT` | NULL | Sanitized HTML (only permitted content / summary) |
-| `content_mode` | `VARCHAR(30)` | NOT NULL DEFAULT 'SUMMARY_AND_LINK' | `FULL_SANITIZED` or `SUMMARY_AND_LINK` |
-| `problem_url` | `VARCHAR(500)` | NOT NULL | Original official URL |
-| `question_date` | `DATE` | NOT NULL | Platform date (`Asia/Kolkata`) |
-| `fetched_at` | `TIMESTAMPTZ` | NOT NULL | Retrieval timestamp |
+| `slug` | `VARCHAR(255)` | NULL *(V4)* | Platform slug |
+| `difficulty` | `VARCHAR(30)` | NOT NULL | `EASY`, `MEDIUM`, `HARD`, `UNKNOWN` *(CHECK in V4)* |
+| `original_difficulty` | `VARCHAR(50)` | NULL *(V4)* | Raw platform difficulty label |
+| `problem_html` | `TEXT` | NULL | Sanitized permitted HTML/summary only |
+| `examples` | `TEXT` | NULL *(V4)* | Nullable examples field |
+| `constraints` | `TEXT` | NULL *(V4)* | Nullable constraints field |
+| `expected_time_complexity` | `VARCHAR(100)` | NULL *(V4)* | Nullable GFG/platform complexity |
+| `expected_auxiliary_space_complexity` | `VARCHAR(100)` | NULL *(V4)* | Nullable GFG/platform complexity |
+| `content_mode` | `VARCHAR(30)` | NOT NULL | Legacy sync field |
+| `content_availability` | `VARCHAR(30)` | NOT NULL DEFAULT 'METADATA_ONLY' *(V4)* | `FULL_SANITIZED`, `SUMMARY_AND_LINK`, `METADATA_ONLY`, `UNAVAILABLE` |
+| `problem_url` | `VARCHAR(500)` | NOT NULL | Validated HTTPS official URL |
+| `question_date` | `DATE` | NOT NULL | Source challenge date (`UTC` / `Asia/Kolkata`) |
+| `source_timezone` | `VARCHAR(40)` | NOT NULL DEFAULT 'UTC' *(V4)* | Platform date timezone |
+| `fetched_at` | `TIMESTAMPTZ` | NOT NULL | Initial retrieval UTC |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL *(V4)* | Last update UTC |
 
-Unique constraint: `UNIQUE (platform, question_date)`.
+Unique constraint: `UNIQUE (platform, question_date)`. Indexes: `idx_daily_questions_question_date`, `idx_daily_questions_platform` *(V4)*.
+*`V4__update_daily_questions_for_phase5.sql` also adds `leetcode_verified_at` and `leetcode_verification_status` (`UNVERIFIED`, `FOUND`, `NOT_FOUND`, `UNAVAILABLE`) to `student_profiles`.*
 
 ### `performance_snapshots`
 | Column | Type | Constraints | Notes |

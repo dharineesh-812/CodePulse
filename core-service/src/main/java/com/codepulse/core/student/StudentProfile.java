@@ -31,6 +31,12 @@ public class StudentProfile {
     @Column(name = "leetcode_username_verified", nullable = false)
     private boolean leetcodeUsernameVerified;
 
+    @Column(name = "leetcode_verification_status", length = 30, nullable = false)
+    private String leetcodeVerificationStatus;
+
+    @Column(name = "leetcode_verified_at")
+    private Instant leetcodeVerifiedAt;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 
@@ -72,6 +78,8 @@ public class StudentProfile {
         this.studentEmail = studentEmail;
         this.leetcodeUsername = leetcodeUsername;
         this.leetcodeUsernameVerified = false;
+        this.leetcodeVerificationStatus = "UNVERIFIED";
+        this.leetcodeVerifiedAt = null;
         this.emailVerified = emailVerified;
         this.leetcodeEmailEnabled = leetcodeEmailEnabled;
         this.gfgEmailEnabled = gfgEmailEnabled;
@@ -102,6 +110,14 @@ public class StudentProfile {
 
     public boolean isLeetcodeUsernameVerified() {
         return leetcodeUsernameVerified;
+    }
+
+    public String getLeetcodeVerificationStatus() {
+        return leetcodeVerificationStatus;
+    }
+
+    public Instant getLeetcodeVerifiedAt() {
+        return leetcodeVerifiedAt;
     }
 
     public boolean isEmailVerified() {
@@ -143,7 +159,18 @@ public class StudentProfile {
         if (!this.leetcodeUsername.equalsIgnoreCase(newUsername)) {
             this.leetcodeUsername = newUsername;
             this.leetcodeUsernameVerified = false;
+            this.leetcodeVerificationStatus = "UNVERIFIED";
+            this.leetcodeVerifiedAt = null;
             this.updatedAt = now;
+        }
+    }
+
+    public void recordLeetcodeVerification(String status, boolean exists, Instant checkedAt) {
+        if (!"UNAVAILABLE".equals(status)) {
+            this.leetcodeUsernameVerified = exists;
+            this.leetcodeVerificationStatus = status;
+            this.leetcodeVerifiedAt = checkedAt;
+            this.updatedAt = checkedAt;
         }
     }
 

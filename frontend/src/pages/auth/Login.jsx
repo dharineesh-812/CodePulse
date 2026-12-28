@@ -23,7 +23,7 @@ export default function Login() {
       if (from && from !== '/login') {
         navigate(from, { replace: true });
       } else if (data.user.role === 'MENTOR') {
-        navigate('/mentor/ready', { replace: true });
+        navigate('/mentor/requests', { replace: true });
       } else {
         navigate('/student/onboarding', { replace: true });
       }

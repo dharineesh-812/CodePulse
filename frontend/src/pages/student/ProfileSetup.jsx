@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Code2, LogOut, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
+import AppHeader from '../../components/AppHeader';
 import coreApi from '../../services/coreApi';
+import { verifyLeetCodeUsername } from '../../services/leetcodeApi';
 import { useAuth } from '../../context/AuthContext';
 import { extractApiError } from '../../utils/authUtils';
 
 export default function ProfileSetup() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [hasProfile, setHasProfile] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -15,6 +15,10 @@ export default function ProfileSetup() {
   const [leetcodeEmailEnabled, setLeetcodeEmailEnabled] = useState(false);
   const [gfgEmailEnabled, setGfgEmailEnabled] = useState(false);
   const [leetcodeUsernameVerified, setLeetcodeUsernameVerified] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState('UNVERIFIED');
+  const [verifiedAt, setVerifiedAt] = useState(null);
+  const [verificationMessage, setVerificationMessage] = useState('');
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
@@ -33,6 +37,8 @@ export default function ProfileSetup() {
         setLeetcodeEmailEnabled(Boolean(p.leetcodeEmailEnabled));
         setGfgEmailEnabled(Boolean(p.gfgEmailEnabled));
         setLeetcodeUsernameVerified(Boolean(p.leetcodeUsernameVerified));
+        setVerificationStatus(p.leetcodeVerificationStatus || 'UNVERIFIED');
+        setVerifiedAt(p.leetcodeVerifiedAt || null);
       })
       .catch((err) => {
         if (!active) return;
@@ -46,7 +52,27 @@ export default function ProfileSetup() {
       .finally(() => {
         if (active) setLoadingProfile(false);
       });
-    return () => {
+    async function handleVerifyUsername() {
+    setError('');
+    setSuccess('');
+    setVerificationMessage('');
+    setVerifying(true);
+    try {
+      const result = await verifyLeetCodeUsername();
+      setVerificationStatus(result.status);
+      setLeetcodeUsernameVerified(Boolean(result.publicProfileExists));
+      if (result.status !== 'UNAVAILABLE') {
+        setVerifiedAt(result.checkedAt);
+      }
+      setVerificationMessage(result.message);
+    } catch (err) {
+      setError(extractApiError(err, 'Could not verify LeetCode username.'));
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  return () => {
       active = false;
     };
   }, []);
@@ -71,6 +97,9 @@ export default function ProfileSetup() {
       setLeetcodeEmailEnabled(Boolean(res.data.leetcodeEmailEnabled));
       setGfgEmailEnabled(Boolean(res.data.gfgEmailEnabled));
       setLeetcodeUsernameVerified(Boolean(res.data.leetcodeUsernameVerified));
+      setVerificationStatus(res.data.leetcodeVerificationStatus || 'UNVERIFIED');
+      setVerifiedAt(res.data.leetcodeVerifiedAt || null);
+      setVerificationMessage('');
       setSuccess(hasProfile ? 'Profile updated.' : 'Student profile created.');
     } catch (err) {
       setError(extractApiError(err, 'Could not save student profile.'));
@@ -79,32 +108,29 @@ export default function ProfileSetup() {
     }
   }
 
-  async function handleLogout() {
-    await logout();
-    navigate('/login', { replace: true });
+  async function handleVerifyUsername() {
+    setError('');
+    setSuccess('');
+    setVerificationMessage('');
+    setVerifying(true);
+    try {
+      const result = await verifyLeetCodeUsername();
+      setVerificationStatus(result.status);
+      setLeetcodeUsernameVerified(Boolean(result.publicProfileExists));
+      if (result.status !== 'UNAVAILABLE') {
+        setVerifiedAt(result.checkedAt);
+      }
+      setVerificationMessage(result.message);
+    } catch (err) {
+      setError(extractApiError(err, 'Could not verify LeetCode username.'));
+    } finally {
+      setVerifying(false);
+    }
   }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2">
-            <Code2 className="h-5 w-5 text-slate-900" />
-            <span className="text-base font-semibold">CodePulse</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="text-xs text-slate-600">{user?.email}</span>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
+      <AppHeader />
 
       <main className="mx-auto max-w-3xl px-6 py-10">
         <div className="rounded-lg border border-slate-200 bg-white p-6">
@@ -147,19 +173,47 @@ export default function ProfileSetup() {
                 <label htmlFor="leetcodeUsername" className="block text-xs font-medium text-slate-700">
                   LeetCode Username
                 </label>
-                <input
-                  id="leetcodeUsername"
-                  type="text"
-                  required
-                  pattern="^[A-Za-z0-9_-]{3,40}$"
-                  value={leetcodeUsername}
-                  onChange={(e) => setLeetcodeUsername(e.target.value)}
-                  placeholder="student_leetcode"
-                  className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-700 focus:outline-none"
-                />
+                <div className="mt-1 flex flex-wrap gap-2">
+                  <input
+                    id="leetcodeUsername"
+                    type="text"
+                    required
+                    pattern="^[A-Za-z0-9_-]{3,40}$"
+                    value={leetcodeUsername}
+                    onChange={(e) => setLeetcodeUsername(e.target.value)}
+                    placeholder="student_leetcode"
+                    className="flex-1 min-w-[200px] rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-700 focus:outline-none"
+                  />
+                  {hasProfile && (
+                    <button
+                      type="button"
+                      disabled={verifying || saving}
+                      onClick={handleVerifyUsername}
+                      className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      {verifying ? 'Checking...' : verificationStatus === 'UNAVAILABLE' ? 'Retry verification' : 'Verify username'}
+                    </button>
+                  )}
+                </div>
                 <p className="mt-1 text-[11px] text-slate-500">
-                  Status: {leetcodeUsernameVerified ? 'Verified' : 'Unverified (external check deferred to Phase 5)'}
+                  Public profile status:{' '}
+                  <span className="font-medium text-slate-700">
+                    {verificationStatus === 'FOUND'
+                      ? 'Public profile found (existence does not prove account ownership)'
+                      : verificationStatus === 'NOT_FOUND'
+                      ? 'Profile not found'
+                      : verificationStatus === 'UNAVAILABLE'
+                      ? 'Verification unavailable — please retry'
+                      : leetcodeUsernameVerified
+                      ? 'Verified'
+                      : 'Not verified yet'}
+                  </span>
+                  {verifiedAt && ` · Last checked ${new Date(verifiedAt).toLocaleString('en-IN')}`}
                 </p>
+                {verificationMessage && (
+                  <p className="mt-1 text-[11px] text-slate-600">{verificationMessage}</p>
+                )}
               </div>
 
               <div className="space-y-3 border-t border-slate-100 pt-4">
