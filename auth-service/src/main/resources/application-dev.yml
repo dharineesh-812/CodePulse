@@ -1,0 +1,9 @@
+# Local development profile — never enable in production
+codepulse:
+  auth:
+    cookie:
+      secure: false
+    jwt:
+      generate-ephemeral-if-missing: true
+    dev-seed:
+      enabled: ${DEV_SEED_ENABLED:false}

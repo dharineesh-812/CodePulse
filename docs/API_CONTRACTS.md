@@ -22,16 +22,17 @@ All API responses use JSON (`Content-Type: application/json`). Protected endpoin
 
 | Method | Endpoint | Auth | Request / Query | Response |
 | :--- | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | `{ name, email, password }` | `201 Created` (role forced to `STUDENT`) |
-| `POST` | `/api/auth/login` | Public | `{ email, password }` | `200 OK` `{ accessToken, expiresIn, user }` + sets HttpOnly refresh cookie |
-| `POST` | `/api/auth/logout` | Cookie / Bearer | — | `204 No Content`, revokes refresh token & clears cookie |
-| `POST` | `/api/auth/refresh` | Refresh Cookie | — | `200 OK` `{ accessToken, expiresIn, user }` + rotates refresh cookie |
-| `GET` | `/api/auth/me` | Bearer | — | `200 OK` `{ id, name, email, role, emailVerified, accountStatus }` |
-| `POST` | `/api/auth/verify-email` | Public | `{ token }` | `200 OK` `{ message }` |
-| `POST` | `/api/auth/forgot-password` | Public | `{ email }` | `200 OK` (always generic message to prevent email enumeration) |
-| `POST` | `/api/auth/reset-password` | Public | `{ token, newPassword }` | `200 OK` `{ message }` |
-| `POST` | `/api/auth/change-password` | Bearer | `{ currentPassword, newPassword }` | `200 OK` `{ message }` |
-| `GET` | `/internal/users/mentors/lookup` | `X-Internal-Service-Key` | `?email=` | `200 OK` `{ userId, name, email, role, emailVerified, accountStatus }` |
+| `POST` | `/api/auth/register` | Public | `{ name, email, password }` | `201 Created` `{ message, user }` (role forced to `STUDENT`) |
+| `POST` | `/api/auth/login` | Public | `{ email, password }` | `200 OK` `{ accessToken, tokenType, expiresIn, user }` + sets `cp_refresh_token` (HttpOnly) & `XSRF-TOKEN` cookies |
+| `POST` | `/api/auth/logout` | Bearer JWT + CSRF | Cookie `cp_refresh_token`, Header `X-XSRF-TOKEN` | `200 OK` `{ message }`, revokes refresh token & clears cookies |
+| `POST` | `/api/auth/refresh` | Refresh Cookie + CSRF | Cookie `cp_refresh_token`, Header `X-XSRF-TOKEN` | `200 OK` `{ accessToken, tokenType, expiresIn, user }` + rotates cookies |
+| `GET` | `/api/auth/me` | Bearer JWT | — | `200 OK` `{ id, name, email, role, emailVerified, accountStatus }` |
+| `POST` | `/api/auth/verify-email` | Public (rate-limited) | `{ token }` | `200 OK` `{ message }` |
+| `POST` | `/api/auth/resend-verification` | Public (rate-limited) | `{ email }` | `200 OK` `{ message }` (generic anti-enumeration response) |
+| `POST` | `/api/auth/forgot-password` | Public (rate-limited) | `{ email }` | `200 OK` `{ message }` (generic anti-enumeration response) |
+| `POST` | `/api/auth/reset-password` | Public (rate-limited) | `{ token, newPassword }` | `200 OK` `{ message }` (revokes all active refresh tokens) |
+| `GET` | `/internal/users/{userId}` | `X-Internal-Service-Key` | — | `200 OK` `{ userId, name, email, role, emailVerified, accountStatus }` |
+| `POST` | `/internal/users/mentor-lookup` | `X-Internal-Service-Key` | `{ email }` | `200 OK` mentor projection only (`404` for non-mentors) |
 | `GET` | `/actuator/health` | Public | — | `200 OK` `{ status: "UP" }` |
 
 ---
@@ -41,9 +42,9 @@ All API responses use JSON (`Content-Type: application/json`). Protected endpoin
 ### Student Endpoints (`ROLE_STUDENT`)
 | Method | Endpoint | Request / Query | Response |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/student/profile/init` | `{ leetcodeUsername, optional mentorEmail }` | `200/201` idempotent profile init |
-| `GET` | `/api/student/profile` | — | `200 OK` profile + subscription flags |
-| `PATCH` | `/api/student/profile` | `{ leetcodeUsername?, leetcodeEmailEnabled?, gfgEmailEnabled? }` | `200 OK` updated profile |
+| `POST` | `/api/student/profile` | `{ leetcodeUsername, leetcodeEmailEnabled?, gfgEmailEnabled? }` | `201 Created` (or `200 OK` idempotent repeat, `409 Conflict` incompatible duplicate, `400` if client sends `userId`/unknown field or enables emails while unverified) |
+| `GET` | `/api/student/profile` | — | `200 OK` profile + preferences (`404` with `code: "PROFILE_NOT_FOUND"` if absent) |
+| `PATCH` | `/api/student/profile` | `{ leetcodeUsername?, leetcodeEmailEnabled?, gfgEmailEnabled? }` | `200 OK` partial update preserving omitted fields |
 | `GET` | `/api/student/stats` | — | `200 OK` lifetime solved, difficulty counts, weekly/monthly solved, streak (nullable), `lastSyncedAt`, data coverage |
 | `GET` | `/api/student/reports/weekly` | `?weekStart=YYYY-MM-DD` (optional) | `200 OK` weekly report JSON |
 | `GET` | `/api/student/reports/monthly` | `?year=YYYY&month=MM` (optional) | `200 OK` monthly report JSON |

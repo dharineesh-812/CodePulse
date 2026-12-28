@@ -27,9 +27,11 @@ Indexes: `ux_users_email`, `idx_users_role_status`.
 | `id` | `CHAR(36)` | PK | UUID v4 |
 | `user_id` | `CHAR(36)` | NOT NULL, FK -> `users(id)` | ON DELETE CASCADE |
 | `token_hash` | `CHAR(64)` | NOT NULL, UNIQUE | SHA-256 hex hash |
-| `expires_at` | `TIMESTAMP` | NOT NULL | Expiry UTC |
-| `revoked_at` | `TIMESTAMP` | NULL | Populated on logout/rotation |
+| `expires_at` | `TIMESTAMP` | NOT NULL | Expiry UTC (default 7 days) |
+| `revoked_at` | `TIMESTAMP` | NULL | Populated atomically on logout/rotation/password reset |
 | `created_at` | `TIMESTAMP` | NOT NULL | UTC |
+
+*No schema changes were required beyond `V1__init_auth_schema.sql` in Phase 2.* Concurrent refresh rotation safety uses `PESSIMISTIC_WRITE` row locking combined with a conditional `UPDATE ... WHERE revoked_at IS NULL AND expires_at > :now`.
 
 Indexes: `idx_refresh_tokens_user_id`, `ux_refresh_tokens_hash`.
 
@@ -61,16 +63,21 @@ Indexes: `idx_refresh_tokens_user_id`, `ux_refresh_tokens_hash`.
 | Column | Type | Constraints | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | PK | Local profile ID |
-| `user_id` | `VARCHAR(36)` | NOT NULL, UNIQUE | Logical ref to Auth `users.id` |
-| `student_name` | `VARCHAR(120)` | NOT NULL | Cached display name from registration/JWT sync |
-| `student_email` | `VARCHAR(255)` | NOT NULL | Cached email for email delivery |
-| `leetcode_username` | `VARCHAR(100)` | NOT NULL | Platform handle |
-| `email_verified` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Synced/refreshed verification gate |
-| `leetcode_email_enabled` | `BOOLEAN` | NOT NULL DEFAULT TRUE | Subscription toggle |
-| `gfg_email_enabled` | `BOOLEAN` | NOT NULL DEFAULT TRUE | Subscription toggle |
+| `user_id` | `VARCHAR(36)` | NOT NULL, UNIQUE | Logical ref to Auth `users.id` (extracted strictly from JWT `sub`) |
+| `student_name` | `VARCHAR(120)` | NULL *(V2)* | Cached display name fetched from `auth-service` |
+| `student_email` | `VARCHAR(255)` | NULL *(V2)* | Cached email fetched from `auth-service` |
+| `leetcode_username` | `VARCHAR(100)` | NOT NULL | Indexed (`idx_student_profiles_leetcode_username`) |
+| `leetcode_username_verified` | `BOOLEAN` | NOT NULL DEFAULT FALSE *(V2)* | External verification deferred to Phase 5 |
+| `email_verified` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Refreshed from `auth-service` |
+| `leetcode_email_enabled` | `BOOLEAN` | NOT NULL DEFAULT FALSE *(V2)* | Disabled until explicit verified opt-in |
+| `gfg_email_enabled` | `BOOLEAN` | NOT NULL DEFAULT FALSE *(V2)* | Disabled until explicit verified opt-in |
+| `onboarding_completed` | `BOOLEAN` | NOT NULL DEFAULT FALSE *(V2)* | Set `true` after `POST /api/student/profile` |
 | `last_synced_at` | `TIMESTAMPTZ` | NULL | Last successful LeetCode sync |
-| `created_at` | `TIMESTAMPTZ` | NOT NULL | Registration/init time |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL | Updated time |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | UTC |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | UTC |
+
+*Added via `V2__update_student_profiles_for_phase3.sql` without modifying `V1__init_core_schema.sql`.*
+**Future analytics strategy for username changes:** Changing `leetcode_username` resets `leetcode_username_verified = false` without deleting historical snapshots in Phase 3. In Phase 7, snapshots/submissions will be tagged or segmented by LeetCode username handle so statistics from different accounts are never merged.
 
 ### `mentor_students`
 | Column | Type | Constraints | Notes |
