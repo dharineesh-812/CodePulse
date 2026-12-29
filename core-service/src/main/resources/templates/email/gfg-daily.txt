@@ -1,0 +1,17 @@
+CodePulse | GFG Problem of the Day | [(${challengeDate})]
+
+Problem: [(${title})]
+Difficulty: [(${difficulty})]
+[# th:if="${expectedTimeComplexity != null}"]Expected Time Complexity: [(${expectedTimeComplexity})][/]
+[# th:if="${expectedAuxiliarySpaceComplexity != null}"]Expected Auxiliary Space: [(${expectedAuxiliarySpaceComplexity})][/]
+[# th:if="${examples != null}"]
+Examples:
+[(${examples})]
+[/]
+[# th:if="${constraints != null}"]
+Constraints:
+[(${constraints})]
+[/]
+Solve Problem: [(${problemUrl})]
+
+Unsubscribe from GeeksforGeeks daily emails: [(${unsubscribeUrl})]

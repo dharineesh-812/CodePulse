@@ -162,13 +162,20 @@ Unique constraint: `UNIQUE (student_id, external_submission_id)`.
 | `id` | `UUID` | PK | Log ID |
 | `student_id` | `UUID` | NOT NULL, FK -> `student_profiles(id)` | ON DELETE CASCADE |
 | `question_id` | `UUID` | NOT NULL, FK -> `daily_questions(id)` | ON DELETE RESTRICT |
-| `delivery_status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `SENT`, `FAILED`, `SKIPPED` |
-| `retry_count` | `INT` | NOT NULL DEFAULT 0 | Retry attempts |
-| `sent_at` | `TIMESTAMPTZ` | NULL | Sent timestamp |
-| `last_attempt_at` | `TIMESTAMPTZ` | NULL | Last try timestamp |
-| `error_message` | `TEXT` | NULL | Truncated failure reason |
+| `platform` | `VARCHAR(20)` | NOT NULL *(V5)* | `LEETCODE` or `GEEKSFORGEEKS` |
+| `delivery_status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `PROCESSING`, `SENT`, `FAILED`, `SKIPPED`, `UNKNOWN` *(V5)* |
+| `retry_count` | `INT` | NOT NULL DEFAULT 0 | Retry counter |
+| `attempt_count` | `INT` | NOT NULL DEFAULT 0 *(V5)* | Total attempts |
+| `next_retry_at` | `TIMESTAMPTZ` | NULL *(V5)* | Backoff schedule UTC |
+| `processing_started_at` | `TIMESTAMPTZ` | NULL *(V5)* | Claim timestamp UTC |
+| `sent_at` | `TIMESTAMPTZ` | NULL | Sent timestamp UTC |
+| `last_attempt_at` | `TIMESTAMPTZ` | NULL | Last attempt UTC |
+| `last_error_code` | `VARCHAR(60)` | NULL *(V5)* | Machine error code |
+| `error_message` | `TEXT` | NULL | Truncated safe reason (no credentials/PII) |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL *(V5)* | UTC |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL *(V5)* | UTC |
 
-Unique constraint: `UNIQUE (student_id, question_id)`.
+Unique constraint: `UNIQUE (student_id, question_id)`. Index: `idx_email_logs_status_retry (delivery_status, next_retry_at)` *(V5)*.
 
 ### `unsubscribe_tokens`
 | Column | Type | Constraints | Notes |

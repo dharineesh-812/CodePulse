@@ -30,6 +30,15 @@ codepulse:
       issuer: codepulse-auth
       audience: codepulse-api
       public-key-path: classpath-test-override
+    email:
+      daily-email-enabled: true
+      scheduler-enabled: false
+      from-email: no-reply@codepulse.local
+      from-name: CodePulse Test
+      timezone: Asia/Kolkata
+      max-attempts: 3
+      retry-backoff: PT0S
+      worker-pool-size: 2
     integrations:
       leetcode:
         enabled: false

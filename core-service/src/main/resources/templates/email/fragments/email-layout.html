@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body style="margin:0;padding:0;background-color:#f8fafc;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+  <div th:fragment="header(platformLabel, accentColor)">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;padding:24px 12px 0 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-bottom:3px solid #6366f1;border-radius:10px 10px 0 0;" th:style="'width:100%;max-width:600px;background-color:#ffffff;border:1px solid #e2e8f0;border-bottom:3px solid ' + ${accentColor} + ';border-radius:10px 10px 0 0;'">
+            <tr>
+              <td style="padding:18px 24px;">
+                <span style="font-size:16px;font-weight:700;color:#0f172a;letter-spacing:-0.01em;">&lt;/&gt; CodePulse</span>
+                <span style="font-size:12px;color:#64748b;margin-left:10px;" th:text="${platformLabel}">Daily Challenge</span>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div th:fragment="footer(platformLabel, unsubscribeUrl)">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafc;padding:0 12px 24px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#f8fafc;border:1px solid #e2e8f0;border-top:0;border-radius:0 0 10px 10px;">
+            <tr>
+              <td style="padding:16px 24px;font-size:12px;line-height:18px;color:#64748b;">
+                <p style="margin:0 0 6px 0;">Practice consistently. Progress confidently.</p>
+                <p style="margin:0;">
+                  You received this email because you subscribed to
+                  <span th:text="${platformLabel}">Daily Challenge</span> emails.
+                  <a th:href="${unsubscribeUrl}" style="color:#4f46e5;text-decoration:underline;">Unsubscribe from this platform</a>.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </div>
+</body>
+</html>

@@ -75,7 +75,8 @@ All API responses use JSON (`Content-Type: application/json`). Protected endpoin
 | `GET` | `/api/questions/daily/geeksforgeeks` | Bearer | `200 OK` GFG Problem of the Day (`stale`, `contentAvailability`, metadata, URL) |
 | `POST` | `/api/student/leetcode/verify` | `ROLE_STUDENT` (rate-limited) | `200 OK` `{ username, status: FOUND\|NOT_FOUND\|UNAVAILABLE, publicProfileExists, message, checkedAt }` |
 | `GET` | `/api/student/leetcode/stats` | `ROLE_STUDENT` | `200 OK` cached normalized `LeetCodeProfileStats` (no fabricated missing data) |
-| `GET` | `/api/subscriptions/unsubscribe` | Signed Token `?token=` | *(Phase 6)* disables email for token's platform |
+| `GET` | `/api/subscriptions/unsubscribe` | Public `?token=` | `200 OK` read-only token check `{ platform, alreadyUnsubscribed, valid }` (scanner-safe) |
+| `POST` | `/api/subscriptions/unsubscribe` | Public token (JSON body or `?token=`) | `200 OK` idempotently unsubscribes token's platform only (supports RFC 8058 One-Click) |
 | `GET` | `/actuator/health` | Public | `200 OK` `{ status: "UP" }` |
 
 ---

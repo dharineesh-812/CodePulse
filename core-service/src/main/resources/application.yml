@@ -25,6 +25,15 @@ spring:
     port: ${SMTP_PORT:${MAIL_PORT:1025}}
     username: ${SMTP_USERNAME:${MAIL_USERNAME:}}
     password: ${SMTP_PASSWORD:${MAIL_PASSWORD:}}
+    properties:
+      mail:
+        smtp:
+          auth: ${SMTP_AUTH_ENABLED:false}
+          starttls:
+            enable: ${SMTP_STARTTLS_ENABLED:false}
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
 
 management:
   health:
@@ -61,9 +70,20 @@ codepulse:
       issuer: ${JWT_ISSUER:codepulse-auth}
       audience: ${JWT_AUDIENCE:codepulse-api}
       public-key-path: ${JWT_PUBLIC_KEY_PATH:}
-    scheduler:
-      enabled: ${SCHEDULER_ENABLED:false}
-      timezone: ${SCHEDULER_TIMEZONE:Asia/Kolkata}
+    email:
+      daily-email-enabled: ${DAILY_EMAIL_ENABLED:false}
+      scheduler-enabled: ${EMAIL_SCHEDULER_ENABLED:false}
+      from-email: ${SMTP_FROM_EMAIL:no-reply@codepulse.local}
+      from-name: ${SMTP_FROM_NAME:CodePulse}
+      timezone: ${EMAIL_TIMEZONE:Asia/Kolkata}
+      leetcode-fetch-cron: ${LEETCODE_FETCH_CRON:0 0 6 * * *}
+      gfg-fetch-cron: ${GFG_FETCH_CRON:0 0 6 * * *}
+      leetcode-email-cron: ${LEETCODE_EMAIL_CRON:0 0 7 * * *}
+      gfg-email-cron: ${GFG_EMAIL_CRON:0 0 7 * * *}
+      retry-cron: ${EMAIL_RETRY_CRON:0 */30 * * * *}
+      max-attempts: ${EMAIL_MAX_ATTEMPTS:3}
+      retry-backoff: ${EMAIL_RETRY_BACKOFF:PT10M}
+      worker-pool-size: ${EMAIL_WORKER_POOL_SIZE:2}
     integrations:
       leetcode:
         enabled: ${LEETCODE_INTEGRATION_ENABLED:false}

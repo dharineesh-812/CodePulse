@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
 
 @Configuration
-@EnableConfigurationProperties({CoreProperties.class, IntegrationProperties.class})
+@EnableConfigurationProperties({CoreProperties.class, IntegrationProperties.class, EmailProperties.class})
 public class ClockConfig {
 
     @Bean
