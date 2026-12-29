@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
+import { Inbox, RefreshCw } from 'lucide-react';
+import MentorLayout from '../../layouts/MentorLayout';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
+import Skeleton from '../../components/ui/Skeleton';
+import EmptyState from '../../components/ui/EmptyState';
+import ErrorState from '../../components/ui/ErrorState';
+import { useToast } from '../../context/ToastContext';
 import {
   acceptMentorRequest,
   getMentorRequests,
@@ -17,13 +25,19 @@ function formatDate(value) {
   });
 }
 
+function initials(name) {
+  const s = (name || 'S').trim();
+  const parts = s.split(/\s+/);
+  return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : s.slice(0, 2).toUpperCase();
+}
+
 export default function StudentRequests() {
+  const toast = useToast();
   const [data, setData] = useState({ items: [], totalElements: 0, page: 0, totalPages: 0 });
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const loadRequests = useCallback(async (targetPage = page) => {
     setLoading(true);
@@ -44,15 +58,14 @@ export default function StudentRequests() {
 
   async function handleAction(requestId, action) {
     setError('');
-    setSuccess('');
     setProcessingId(requestId);
     try {
       if (action === 'accept') {
         await acceptMentorRequest(requestId);
-        setSuccess('Request accepted. The student now appears in My Students.');
+        toast.success('Request accepted. Student added to My Students.');
       } else {
         await rejectMentorRequest(requestId);
-        setSuccess('Request rejected.');
+        toast.success('Request rejected.');
       }
       await loadRequests(page);
     } catch (err) {
@@ -64,123 +77,94 @@ export default function StudentRequests() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h1 className="text-xl font-semibold text-slate-900">Student Requests</h1>
-              <p className="mt-1 text-xs text-slate-600">
-                Pending mentorship requests addressed to your account:{' '}
-                <span className="font-semibold text-slate-900">{data.totalElements}</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => loadRequests(page)}
-              disabled={loading || processingId !== null}
-              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
-            </button>
-          </div>
+    <MentorLayout title="Student Requests" pendingCountOverride={data.totalElements}>
+      <PageHeader
+        title="Student Requests"
+        description={`Pending mentorship requests addressed to your account: ${data.totalElements}`}
+        actions={
+          <Button variant="secondary" size="sm" onClick={() => loadRequests(page)} disabled={loading || processingId !== null}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </Button>
+        }
+      />
 
-          {error && (
-            <div role="alert" className="mt-4 flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {success && (
-            <div className="mt-4 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{success}</span>
-            </div>
-          )}
-
-          {loading ? (
-            <p className="mt-6 text-sm text-slate-500">Loading requests...</p>
-          ) : data.items.length === 0 ? (
-            <div className="mt-6 rounded border border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-600">
-              No pending student requests.
-            </div>
-          ) : (
-            <div className="mt-6 overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs font-medium uppercase tracking-wide text-slate-500">
-                    <th className="py-2.5 pr-4">Student</th>
-                    <th className="py-2.5 pr-4">Email</th>
-                    <th className="py-2.5 pr-4">LeetCode</th>
-                    <th className="py-2.5 pr-4">Requested</th>
-                    <th className="py-2.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.items.map((req) => {
-                    const busy = processingId === req.requestId;
-                    return (
-                      <tr key={req.requestId}>
-                        <td className="py-3 pr-4 font-medium text-slate-900">{req.studentName || 'Student'}</td>
-                        <td className="py-3 pr-4 text-xs text-slate-600">{req.studentEmail || '—'}</td>
-                        <td className="py-3 pr-4 font-mono text-xs text-slate-800">{req.leetcodeUsername}</td>
-                        <td className="py-3 pr-4 text-xs text-slate-600">{formatDate(req.requestedAt)}</td>
-                        <td className="py-3 text-right">
-                          <div className="inline-flex gap-2">
-                            <button
-                              type="button"
-                              disabled={busy || processingId !== null}
-                              onClick={() => handleAction(req.requestId, 'accept')}
-                              className="rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-                            >
-                              {busy ? 'Processing...' : 'Accept'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busy || processingId !== null}
-                              onClick={() => handleAction(req.requestId, 'reject')}
-                              className="rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {data.totalPages > 1 && (
-            <div className="mt-4 flex items-center justify-end gap-2 text-xs">
-              <button
-                type="button"
-                disabled={page === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="rounded border border-slate-300 px-2.5 py-1 disabled:opacity-50"
-              >
-                Previous
-              </button>
-              <span className="text-slate-600">
-                Page {data.page + 1} of {data.totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page + 1 >= data.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded border border-slate-300 px-2.5 py-1 disabled:opacity-50"
-              >
-                Next
-              </button>
-            </div>
-          )}
+      {error && (
+        <div className="mb-4">
+          <ErrorState message={error} onRetry={() => loadRequests(page)} />
         </div>
-      </main>
-    </div>
+      )}
+
+      {loading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      ) : data.items.length === 0 ? (
+        <EmptyState
+          icon={Inbox}
+          title="No pending student requests."
+          description="When students request you using your registered mentor email, their requests will appear here."
+        />
+      ) : (
+        <div className="space-y-3">
+          {data.items.map((req) => {
+            const busy = processingId === req.requestId;
+            return (
+              <Card key={req.requestId} className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    {initials(req.studentName)}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[var(--text-main)]">
+                      {req.studentName || 'Student'}
+                    </p>
+                    <p className="truncate text-xs text-[var(--text-secondary)]">{req.studentEmail || '—'}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                      <Badge tone="neutral">
+                        <span className="font-mono">{req.leetcodeUsername}</span>
+                      </Badge>
+                      <span>Requested {formatDate(req.requestedAt)}</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    disabled={busy || processingId !== null}
+                    onClick={() => handleAction(req.requestId, 'accept')}
+                  >
+                    {busy ? 'Processing...' : 'Accept'}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy || processingId !== null}
+                    onClick={() => handleAction(req.requestId, 'reject')}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      )}
+
+      {data.totalPages > 1 && (
+        <div className="mt-4 flex items-center justify-end gap-2 text-xs">
+          <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+            Previous
+          </Button>
+          <span className="text-[var(--text-secondary)]">
+            Page {data.page + 1} of {data.totalPages}
+          </span>
+          <Button variant="secondary" size="sm" disabled={page + 1 >= data.totalPages} onClick={() => setPage((p) => p + 1)}>
+            Next
+          </Button>
+        </div>
+      )}
+    </MentorLayout>
   );
 }

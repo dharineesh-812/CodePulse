@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThemeProvider } from '../../context/ThemeContext';
+import coreApi from '../../services/coreApi';
 import * as questionApi from '../../services/questionApi';
 import DailyChallenges from './DailyChallenges';
 
@@ -18,6 +20,9 @@ vi.mock('../../services/questionApi', () => ({
 describe('DailyChallenges page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(coreApi, 'get').mockResolvedValue({
+      data: { leetcodeEmailEnabled: true, gfgEmailEnabled: false },
+    });
   });
 
   it('renders both LeetCode and GFG cards with official links', async () => {
@@ -45,9 +50,11 @@ describe('DailyChallenges page', () => {
     });
 
     render(
-      <MemoryRouter>
-        <DailyChallenges />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <DailyChallenges />
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByText('Two Sum')).toBeInTheDocument();
@@ -91,9 +98,11 @@ describe('DailyChallenges page', () => {
       });
 
     render(
-      <MemoryRouter>
-        <DailyChallenges />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <DailyChallenges />
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByText(/LeetCode is temporarily unavailable/i)).toBeInTheDocument();

@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Clock, RefreshCw, UserMinus, UserPlus, XCircle } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
+import { CheckCircle2, Clock, RefreshCw, UserMinus, UserPlus, XCircle } from 'lucide-react';
+import StudentLayout from '../../layouts/StudentLayout';
+import PageHeader from '../../components/common/PageHeader';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
+import Card from '../../components/ui/Card';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
+import Skeleton from '../../components/ui/Skeleton';
+import ErrorState from '../../components/ui/ErrorState';
+import { useToast } from '../../context/ToastContext';
 import {
   cancelMentorRequest,
   getStudentMentor,
@@ -20,11 +29,11 @@ function formatDate(value) {
 }
 
 export default function MyMentor() {
+  const toast = useToast();
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [needsProfile, setNeedsProfile] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [mentorEmail, setMentorEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -54,7 +63,6 @@ export default function MyMentor() {
   async function handleSendRequest(event) {
     event.preventDefault();
     setError('');
-    setSuccess('');
     const trimmed = mentorEmail.trim();
     if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
       setError('Please enter a valid registered mentor email address.');
@@ -64,7 +72,7 @@ export default function MyMentor() {
     try {
       await requestMentor(trimmed);
       setMentorEmail('');
-      setSuccess('Mentorship request sent and is awaiting approval.');
+      toast.success('Mentorship request sent and awaiting approval.');
       await loadOverview();
     } catch (err) {
       setError(extractApiError(err, 'Could not send mentorship request.'));
@@ -75,11 +83,10 @@ export default function MyMentor() {
 
   async function handleCancelRequest(requestId) {
     setError('');
-    setSuccess('');
     setSubmitting(true);
     try {
       await cancelMentorRequest(requestId);
-      setSuccess('Pending mentorship request cancelled.');
+      toast.success('Pending mentorship request cancelled.');
       await loadOverview();
     } catch (err) {
       setError(extractApiError(err, 'Could not cancel request.'));
@@ -90,12 +97,11 @@ export default function MyMentor() {
 
   async function handleRemoveMentor() {
     setError('');
-    setSuccess('');
     setSubmitting(true);
     try {
       await removeCurrentMentor();
       setConfirmRemove(false);
-      setSuccess('Mentor removed. Their access to your future performance reports has been revoked.');
+      toast.success('Mentor removed. Access to your performance reports is revoked.');
       await loadOverview();
     } catch (err) {
       setError(extractApiError(err, 'Could not remove mentor.'));
@@ -109,198 +115,141 @@ export default function MyMentor() {
   const latestEnded = overview?.latestEndedRequest;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
-          <div className="flex items-start justify-between gap-4">
+    <StudentLayout title="My Mentor">
+      <PageHeader
+        title="My Mentor"
+        description="Mentors are optional. Once approved, your mentor can monitor your coding progress inside their dashboard. No mentorship emails are sent."
+        actions={
+          <Button variant="secondary" size="sm" onClick={loadOverview} disabled={loading || submitting}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </Button>
+        }
+      />
+
+      {error && (
+        <div className="mb-4">
+          <ErrorState message={error} onRetry={loadOverview} />
+        </div>
+      )}
+
+      <Card>
+        {loading ? (
+          <div className="space-y-3">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-16 w-full" />
+          </div>
+        ) : needsProfile ? (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <p className="font-semibold">Complete your student profile first</p>
+            <p className="mt-1">Configure your LeetCode username before requesting a mentor.</p>
+            <Link to="/student/settings" className="mt-3 inline-block">
+              <Button size="sm">Go to Settings</Button>
+            </Link>
+          </div>
+        ) : activeMentor ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-800/70 dark:bg-emerald-950/30">
+              <div>
+                <Badge tone="success">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Active mentorship
+                </Badge>
+                <p className="mt-3 text-lg font-semibold text-[var(--text-main)]">{activeMentor.mentorName}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{activeMentor.mentorEmail}</p>
+              </div>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Assigned {formatDate(activeMentor.respondedAt)}
+              </span>
+            </div>
+
+            <p className="text-xs leading-5 text-[var(--text-secondary)]">
+              Removing your mentor immediately revokes their access to your future performance reports.
+              To switch mentors, remove your current mentor first and then send a new request.
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              <Button variant="danger" size="sm" disabled={submitting} onClick={() => setConfirmRemove(true)}>
+                <UserMinus className="h-4 w-4" />
+                Remove Mentor
+              </Button>
+              <Button variant="secondary" size="sm" disabled={submitting} onClick={() => setConfirmRemove(true)}>
+                Change Mentor
+              </Button>
+            </div>
+          </div>
+        ) : pendingRequest ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-700/60 dark:bg-amber-950/30">
+              <div>
+                <Badge tone="warning">
+                  <Clock className="h-3 w-3" />
+                  Pending approval
+                </Badge>
+                <p className="mt-3 text-lg font-semibold text-[var(--text-main)]">{pendingRequest.mentorName}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{pendingRequest.mentorEmail}</p>
+              </div>
+              <span className="text-xs text-[var(--text-secondary)]">
+                Requested {formatDate(pendingRequest.requestedAt)}
+              </span>
+            </div>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={submitting}
+              onClick={() => handleCancelRequest(pendingRequest.id)}
+            >
+              <XCircle className="h-4 w-4" />
+              {submitting ? 'Cancelling...' : 'Cancel Request'}
+            </Button>
+          </div>
+        ) : (
+          <div className="space-y-4 max-w-lg">
+            {latestEnded && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] px-3 py-2.5 text-xs text-[var(--text-secondary)]">
+                Previous request to <span className="font-medium text-[var(--text-main)]">{latestEnded.mentorName}</span> ended with status{' '}
+                <span className="font-semibold text-[var(--text-main)]">{latestEnded.status}</span>.
+              </div>
+            )}
+
             <div>
-              <h1 className="text-xl font-semibold text-slate-900">My Mentor</h1>
-              <p className="mt-1 text-xs text-slate-600">
-                Mentors are optional. When approved, your mentor can monitor your coding progress inside their dashboard.
-                No mentorship emails are sent.
+              <h2 className="text-base font-semibold text-[var(--text-main)]">Choose Your Mentor</h2>
+              <p className="mt-1 text-xs leading-5 text-[var(--text-secondary)]">
+                Enter your mentor&apos;s registered email address. CodePulse verifies that the account is an
+                active, verified mentor and creates a pending request for approval inside their dashboard.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={loadOverview}
-              disabled={loading || submitting}
-              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
-            </button>
+
+            <form onSubmit={handleSendRequest} noValidate className="space-y-3">
+              <Input
+                id="mentorEmail"
+                label="Mentor email address"
+                type="email"
+                required
+                placeholder="mentor@example.com"
+                value={mentorEmail}
+                onChange={(e) => setMentorEmail(e.target.value)}
+              />
+              <Button type="submit" disabled={submitting}>
+                <UserPlus className="h-4 w-4" />
+                {submitting ? 'Sending...' : 'Send Request'}
+              </Button>
+            </form>
           </div>
+        )}
+      </Card>
 
-          {error && (
-            <div role="alert" className="mt-4 flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          {success && (
-            <div className="mt-4 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>{success}</span>
-            </div>
-          )}
-
-          {loading ? (
-            <p className="mt-6 text-sm text-slate-500">Loading mentorship status...</p>
-          ) : needsProfile ? (
-            <div className="mt-6 rounded border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-              <p className="font-medium">Complete your student profile first</p>
-              <p className="mt-1">You must configure your LeetCode username before requesting a mentor.</p>
-              <Link
-                to="/student/onboarding"
-                className="mt-3 inline-block rounded bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800"
-              >
-                Go to Profile Setup
-              </Link>
-            </div>
-          ) : activeMentor ? (
-            <section className="mt-6 space-y-4">
-              <div className="rounded border border-emerald-200 bg-emerald-50/50 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-800">
-                    <CheckCircle2 className="h-4 w-4" />
-                    Active mentorship
-                  </span>
-                  <span className="text-xs text-slate-600">
-                    Assigned {formatDate(activeMentor.respondedAt)}
-                  </span>
-                </div>
-                <p className="mt-3 text-base font-semibold text-slate-900">{activeMentor.mentorName}</p>
-                <p className="text-xs text-slate-600">{activeMentor.mentorEmail}</p>
-              </div>
-
-              <div className="rounded border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700">
-                To switch to a different mentor, remove your current mentor first and then send a new request.
-              </div>
-
-              {!confirmRemove ? (
-                <div className="flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setConfirmRemove(true)}
-                    className="inline-flex items-center gap-1.5 rounded border border-red-300 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
-                  >
-                    <UserMinus className="h-4 w-4" />
-                    Remove Mentor
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => setConfirmRemove(true)}
-                    className="rounded border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    Change Mentor
-                  </button>
-                </div>
-              ) : (
-                <div className="rounded border border-red-200 bg-red-50 p-4 text-xs text-red-900">
-                  <p className="font-semibold">Confirm removing {activeMentor.mentorName}?</p>
-                  <p className="mt-1 leading-5">
-                    Removing your mentor immediately revokes their access to your performance reports. You can request
-                    a new mentor immediately afterward.
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={handleRemoveMentor}
-                      className="rounded bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-700 disabled:opacity-60"
-                    >
-                      {submitting ? 'Removing...' : 'Confirm Remove'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => setConfirmRemove(false)}
-                      className="rounded border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      Keep Mentor
-                    </button>
-                  </div>
-                </div>
-              )}
-            </section>
-          ) : pendingRequest ? (
-            <section className="mt-6 space-y-4">
-              <div className="rounded border border-amber-200 bg-amber-50/60 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800">
-                    <Clock className="h-4 w-4" />
-                    Pending approval
-                  </span>
-                  <span className="text-xs text-slate-600">
-                    Requested {formatDate(pendingRequest.requestedAt)}
-                  </span>
-                </div>
-                <p className="mt-3 text-base font-semibold text-slate-900">{pendingRequest.mentorName}</p>
-                <p className="text-xs text-slate-600">{pendingRequest.mentorEmail}</p>
-                <p className="mt-2 text-xs text-slate-600">
-                  Your mentor will see this request inside their dashboard. Cancel it if you want to request a different mentor.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => handleCancelRequest(pendingRequest.id)}
-                className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-              >
-                <XCircle className="h-4 w-4" />
-                {submitting ? 'Cancelling...' : 'Cancel Request'}
-              </button>
-            </section>
-          ) : (
-            <section className="mt-6 space-y-4">
-              {latestEnded && (
-                <div className="rounded border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
-                  Previous request to <span className="font-medium">{latestEnded.mentorName}</span> ended with status{' '}
-                  <span className="font-semibold">{latestEnded.status}</span>. You may send a new request below.
-                </div>
-              )}
-
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">Choose Your Mentor</h2>
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  Enter your mentor&apos;s registered email address. CodePulse verifies that the account is an active,
-                  verified mentor and creates a pending request for them to approve inside their dashboard.
-                </p>
-              </div>
-
-              <form onSubmit={handleSendRequest} noValidate className="space-y-3">
-                <div>
-                  <label htmlFor="mentorEmail" className="block text-xs font-medium text-slate-700">
-                    Mentor email address
-                  </label>
-                  <input
-                    id="mentorEmail"
-                    type="email"
-                    required
-                    value={mentorEmail}
-                    onChange={(e) => setMentorEmail(e.target.value)}
-                    placeholder="mentor@example.com"
-                    className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-700 focus:outline-none"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  {submitting ? 'Sending...' : 'Send Request'}
-                </button>
-              </form>
-            </section>
-          )}
-        </div>
-      </main>
-    </div>
+      <ConfirmDialog
+        open={confirmRemove}
+        title={`Remove ${activeMentor?.mentorName || 'mentor'}?`}
+        description="Removing your mentor immediately revokes their access to your performance reports. You can send a new request to another mentor right afterward."
+        confirmLabel="Confirm Remove"
+        cancelLabel="Keep Mentor"
+        loading={submitting}
+        onConfirm={handleRemoveMentor}
+        onCancel={() => setConfirmRemove(false)}
+      />
+    </StudentLayout>
   );
 }

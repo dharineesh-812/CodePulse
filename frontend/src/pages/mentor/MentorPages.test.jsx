@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThemeProvider } from '../../context/ThemeContext';
 import * as mentorshipApi from '../../services/mentorshipApi';
 import RoleProtectedRoute from '../../components/RoleProtectedRoute';
 import StudentRequests from './StudentRequests';
@@ -51,9 +52,11 @@ describe('Mentor pages and route protection', () => {
     mentorshipApi.acceptMentorRequest.mockResolvedValueOnce({ status: 'ACCEPTED' });
 
     render(
-      <MemoryRouter>
-        <StudentRequests />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <StudentRequests />
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByText('Alice Student')).toBeInTheDocument();
@@ -64,6 +67,7 @@ describe('Mentor pages and route protection', () => {
   });
 
   it('lists assigned students and triggers search query', async () => {
+    mentorshipApi.getMentorRequests.mockResolvedValue({ items: [], totalElements: 0, page: 0, totalPages: 0 });
     mentorshipApi.getAssignedStudents
       .mockResolvedValueOnce({
         items: [
@@ -81,9 +85,11 @@ describe('Mentor pages and route protection', () => {
       .mockResolvedValueOnce({ items: [], totalElements: 0, page: 0, totalPages: 0 });
 
     render(
-      <MemoryRouter>
-        <MyStudents />
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter>
+          <MyStudents />
+        </MemoryRouter>
+      </ThemeProvider>
     );
 
     expect(await screen.findByText('Bob Student')).toBeInTheDocument();

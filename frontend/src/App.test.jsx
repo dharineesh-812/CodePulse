@@ -4,15 +4,14 @@ import authApi from './services/authApi';
 import App from './App.jsx';
 
 describe('App foundation', () => {
-  it('renders CodePulse title and core sections after failed session restore', async () => {
+  it('renders redesigned CodePulse landing page after failed session restore', async () => {
     vi.spyOn(authApi, 'post').mockRejectedValueOnce(new Error('No session'));
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText('CodePulse')).toBeInTheDocument();
+      expect(screen.getByText(/Build better coding habits/i)).toBeInTheDocument();
     });
-    expect(screen.getByText('Daily Challenge Emails')).toBeInTheDocument();
-    expect(screen.getByText('Dashboard Analytics')).toBeInTheDocument();
-    expect(screen.getByText('Mentor Oversight')).toBeInTheDocument();
-    expect(screen.getByText('Sign in')).toBeInTheDocument();
+    expect(screen.getByText('Separate Daily Emails')).toBeInTheDocument();
+    expect(screen.getByText('Mentor Collaboration')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
   });
 });

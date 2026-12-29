@@ -1,82 +1,105 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, ExternalLink, RefreshCw } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
+import { ChevronDown, ChevronUp, ExternalLink, RefreshCw } from 'lucide-react';
+import StudentLayout from '../../layouts/StudentLayout';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/ui/Card';
+import Badge from '../../components/ui/Badge';
+import Button from '../../components/ui/Button';
+import Skeleton from '../../components/ui/Skeleton';
+import ErrorState from '../../components/ui/ErrorState';
 import { getDailyQuestions } from '../../services/questionApi';
+import coreApi from '../../services/coreApi';
 import { extractApiError } from '../../utils/authUtils';
 
-function difficultyStyle(difficulty) {
-  switch (difficulty) {
-    case 'EASY':
-      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
-    case 'MEDIUM':
-      return 'border-amber-200 bg-amber-50 text-amber-800';
-    case 'HARD':
-      return 'border-red-200 bg-red-50 text-red-800';
-    default:
-      return 'border-slate-200 bg-slate-100 text-slate-700';
-  }
+function difficultyTone(difficulty) {
+  if (difficulty === 'EASY') return 'success';
+  if (difficulty === 'MEDIUM') return 'warning';
+  if (difficulty === 'HARD') return 'danger';
+  return 'neutral';
 }
 
-function ChallengeCard({ label, question, loading, onRetry }) {
+function ChallengeCard({ label, question, loading, subscribed, onRetry }) {
+  const [expanded, setExpanded] = useState(false);
+
   return (
-    <section className="flex flex-col rounded-lg border border-slate-200 bg-white p-5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</span>
-        {question?.difficulty && question.difficulty !== 'UNKNOWN' && (
-          <span className={`rounded border px-2 py-0.5 text-[11px] font-medium ${difficultyStyle(question.difficulty)}`}>
-            {question.difficulty}
-          </span>
-        )}
+    <Card className="flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">
+          {label}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {subscribed !== null && (
+            <Badge tone={subscribed ? 'brand' : 'neutral'}>
+              {subscribed ? 'Email On' : 'Email Off'}
+            </Badge>
+          )}
+          {question?.difficulty && question.difficulty !== 'UNKNOWN' && (
+            <Badge tone={difficultyTone(question.difficulty)}>{question.difficulty}</Badge>
+          )}
+        </div>
       </div>
 
       {loading ? (
-        <p className="mt-4 text-sm text-slate-500">Loading challenge...</p>
+        <div className="mt-4 space-y-2.5">
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-9 w-32 mt-4" />
+        </div>
       ) : !question || question.contentAvailability === 'UNAVAILABLE' ? (
-        <div className="mt-4 space-y-3 text-xs text-slate-600">
-          <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{question?.errorMessage || 'Challenge is currently unavailable.'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Retry
-          </button>
+        <div className="mt-4">
+          <ErrorState
+            message={question?.errorMessage || 'Challenge is currently unavailable.'}
+            onRetry={onRetry}
+          />
         </div>
       ) : (
         <div className="mt-3 flex flex-1 flex-col">
-          <h2 className="text-base font-semibold text-slate-900">{question.title}</h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Challenge date: <span className="font-medium text-slate-800">{question.questionDate}</span>
+          <h2 className="text-lg font-semibold text-[var(--text-main)]">{question.title}</h2>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Challenge date: <span className="font-medium text-[var(--text-main)]">{question.questionDate}</span>
             {question.sourceTimezone ? ` (${question.sourceTimezone})` : ''}
           </p>
 
           {question.stale && (
-            <div className="mt-2 rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-900">
+            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
               Showing stored challenge from {question.questionDate} (latest live fetch unavailable).
             </div>
           )}
 
           {(question.expectedTimeComplexity || question.expectedAuxiliarySpaceComplexity) && (
-            <div className="mt-3 space-y-1 rounded border border-slate-100 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700">
+            <div className="mt-3 space-y-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 font-mono text-[11px] text-[var(--text-main)]">
               {question.expectedTimeComplexity && <div>Time: {question.expectedTimeComplexity}</div>}
               {question.expectedAuxiliarySpaceComplexity && <div>Space: {question.expectedAuxiliarySpaceComplexity}</div>}
             </div>
           )}
 
-          <p className="mt-3 text-[11px] text-slate-500">
-            Content mode: {question.contentAvailability} — open the official page to read the full statement safely.
-          </p>
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="mt-3 inline-flex items-center gap-1 self-start text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-main)]"
+          >
+            {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            {expanded ? 'Hide details' : 'View details & freshness'}
+          </button>
 
-          <div className="mt-auto pt-4">
+          {expanded && (
+            <div className="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-main)] p-3 text-[11px] leading-5 text-[var(--text-secondary)]">
+              <div>Content mode: <span className="font-medium text-[var(--text-main)]">{question.contentAvailability}</span></div>
+              {question.fetchedAt && (
+                <div>Fetched: <span className="font-medium text-[var(--text-main)]">{new Date(question.fetchedAt).toLocaleString('en-IN')}</span></div>
+              )}
+              <p className="mt-1">
+                Open the official page to read the full statement safely. No solutions or editorials are included.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-auto pt-5">
             <a
               href={question.problemUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#6366F1] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#4F46E5] dark:bg-[#818CF8] dark:text-slate-950 dark:hover:bg-[#6366F1] dark:hover:text-white"
             >
               Solve Problem
               <ExternalLink className="h-3.5 w-3.5" />
@@ -84,12 +107,13 @@ function ChallengeCard({ label, question, loading, onRetry }) {
           </div>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
 export default function DailyChallenges() {
   const [data, setData] = useState(null);
+  const [subs, setSubs] = useState({ leetcode: null, gfg: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -97,10 +121,21 @@ export default function DailyChallenges() {
     setLoading(true);
     setError('');
     try {
-      const res = await getDailyQuestions();
-      setData(res);
-    } catch (err) {
-      setError(extractApiError(err, 'Unable to load daily challenges.'));
+      const [qRes, pRes] = await Promise.allSettled([
+        getDailyQuestions(),
+        coreApi.get('/api/student/profile'),
+      ]);
+      if (qRes.status === 'fulfilled') {
+        setData(qRes.value);
+      } else {
+        setError(extractApiError(qRes.reason, 'Unable to load daily challenges.'));
+      }
+      if (pRes.status === 'fulfilled') {
+        setSubs({
+          leetcode: Boolean(pRes.value.data.leetcodeEmailEnabled),
+          gfg: Boolean(pRes.value.data.gfgEmailEnabled),
+        });
+      }
     } finally {
       setLoading(false);
     }
@@ -111,49 +146,40 @@ export default function DailyChallenges() {
   }, [loadChallenges]);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold text-slate-900">Daily Coding Challenges</h1>
-            <p className="mt-1 text-xs text-slate-600">
-              Separate daily questions from LeetCode and GeeksforGeeks. No solutions or editorials are displayed.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={loadChallenges}
-            disabled={loading}
-            className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
+    <StudentLayout title="Daily Challenges">
+      <PageHeader
+        title="Daily Coding Challenges"
+        description="Separate daily questions from LeetCode and GeeksforGeeks. No solutions or editorials are displayed."
+        actions={
+          <Button variant="secondary" size="sm" onClick={loadChallenges} disabled={loading}>
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
-          </button>
-        </div>
+          </Button>
+        }
+      />
 
-        {error && (
-          <div role="alert" className="mt-4 flex items-start gap-2 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          <ChallengeCard
-            label="LeetCode Daily Challenge"
-            question={data?.leetcode}
-            loading={loading}
-            onRetry={loadChallenges}
-          />
-          <ChallengeCard
-            label="GeeksforGeeks Problem of the Day"
-            question={data?.geeksforgeeks}
-            loading={loading}
-            onRetry={loadChallenges}
-          />
+      {error && (
+        <div className="mb-4">
+          <ErrorState message={error} onRetry={loadChallenges} />
         </div>
-      </main>
-    </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <ChallengeCard
+          label="LeetCode Daily Challenge"
+          question={data?.leetcode}
+          loading={loading}
+          subscribed={subs.leetcode}
+          onRetry={loadChallenges}
+        />
+        <ChallengeCard
+          label="GeeksforGeeks Problem of the Day"
+          question={data?.geeksforgeeks}
+          loading={loading}
+          subscribed={subs.gfg}
+          onRetry={loadChallenges}
+        />
+      </div>
+    </StudentLayout>
   );
 }

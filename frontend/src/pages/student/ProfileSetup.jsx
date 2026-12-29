@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
-import AppHeader from '../../components/AppHeader';
+import StudentLayout from '../../layouts/StudentLayout';
+import PageHeader from '../../components/common/PageHeader';
+import Card from '../../components/ui/Card';
+import Button from '../../components/ui/Button';
+import Badge from '../../components/ui/Badge';
+import Skeleton from '../../components/ui/Skeleton';
+import ErrorState from '../../components/ui/ErrorState';
+import { useTheme } from '../../context/ThemeContext';
+import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import coreApi from '../../services/coreApi';
 import { verifyLeetCodeUsername } from '../../services/leetcodeApi';
-import { useAuth } from '../../context/AuthContext';
 import { extractApiError } from '../../utils/authUtils';
 
 export default function ProfileSetup() {
   const { user } = useAuth();
+  const { theme, setTheme } = useTheme();
+  const toast = useToast();
 
   const [hasProfile, setHasProfile] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
@@ -20,7 +30,6 @@ export default function ProfileSetup() {
   const [verificationMessage, setVerificationMessage] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
 
   const emailVerified = Boolean(user?.emailVerified);
@@ -42,8 +51,7 @@ export default function ProfileSetup() {
       })
       .catch((err) => {
         if (!active) return;
-        const code = err?.response?.data?.code;
-        if (err?.response?.status === 404 && code === 'PROFILE_NOT_FOUND') {
+        if (err?.response?.status === 404 && err?.response?.data?.code === 'PROFILE_NOT_FOUND') {
           setHasProfile(false);
         } else {
           setError(extractApiError(err, 'Failed to load student profile.'));
@@ -52,27 +60,7 @@ export default function ProfileSetup() {
       .finally(() => {
         if (active) setLoadingProfile(false);
       });
-    async function handleVerifyUsername() {
-    setError('');
-    setSuccess('');
-    setVerificationMessage('');
-    setVerifying(true);
-    try {
-      const result = await verifyLeetCodeUsername();
-      setVerificationStatus(result.status);
-      setLeetcodeUsernameVerified(Boolean(result.publicProfileExists));
-      if (result.status !== 'UNAVAILABLE') {
-        setVerifiedAt(result.checkedAt);
-      }
-      setVerificationMessage(result.message);
-    } catch (err) {
-      setError(extractApiError(err, 'Could not verify LeetCode username.'));
-    } finally {
-      setVerifying(false);
-    }
-  }
-
-  return () => {
+    return () => {
       active = false;
     };
   }, []);
@@ -80,18 +68,14 @@ export default function ProfileSetup() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
-    setSuccess('');
     setSaving(true);
     try {
-      const payload = {
-        leetcodeUsername,
-        leetcodeEmailEnabled,
-        gfgEmailEnabled,
-      };
+      const payload = { leetcodeUsername, leetcodeEmailEnabled, gfgEmailEnabled };
       const res = hasProfile
         ? await coreApi.patch('/api/student/profile', payload)
         : await coreApi.post('/api/student/profile', payload);
 
+      const wasCreated = !hasProfile;
       setHasProfile(true);
       setLeetcodeUsername(res.data.leetcodeUsername);
       setLeetcodeEmailEnabled(Boolean(res.data.leetcodeEmailEnabled));
@@ -100,7 +84,7 @@ export default function ProfileSetup() {
       setVerificationStatus(res.data.leetcodeVerificationStatus || 'UNVERIFIED');
       setVerifiedAt(res.data.leetcodeVerifiedAt || null);
       setVerificationMessage('');
-      setSuccess(hasProfile ? 'Profile updated.' : 'Student profile created.');
+      toast.success(wasCreated ? 'Student profile created.' : 'Settings saved.');
     } catch (err) {
       setError(extractApiError(err, 'Could not save student profile.'));
     } finally {
@@ -110,7 +94,6 @@ export default function ProfileSetup() {
 
   async function handleVerifyUsername() {
     setError('');
-    setSuccess('');
     setVerificationMessage('');
     setVerifying(true);
     try {
@@ -121,6 +104,8 @@ export default function ProfileSetup() {
         setVerifiedAt(result.checkedAt);
       }
       setVerificationMessage(result.message);
+      if (result.status === 'FOUND') toast.success('Public LeetCode profile found.');
+      else if (result.status === 'UNAVAILABLE') toast.error('LeetCode verification temporarily unavailable.');
     } catch (err) {
       setError(extractApiError(err, 'Could not verify LeetCode username.'));
     } finally {
@@ -129,48 +114,39 @@ export default function ProfileSetup() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <AppHeader />
+    <StudentLayout title="Settings">
+      <PageHeader
+        title={hasProfile ? 'Settings & Preferences' : 'Complete Student Onboarding'}
+        description="Manage your LeetCode handle, independent daily challenge email subscriptions, and appearance. Performance reports remain dashboard-only."
+      />
 
-      <main className="mx-auto max-w-3xl px-6 py-10">
-        <div className="rounded-lg border border-slate-200 bg-white p-6">
-          <h1 className="text-xl font-semibold text-slate-900">
-            {hasProfile ? 'Student Profile & Preferences' : 'Complete Student Onboarding'}
-          </h1>
-          <p className="mt-1 text-xs text-slate-600">
-            Configure your LeetCode username and separate daily question email preferences.
-            Performance reports are shown exclusively in dashboards (never emailed).
-          </p>
+      {!emailVerified && (
+        <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Your email address is not verified yet. Verify your email before enabling daily challenge subscriptions.
+          </span>
+        </div>
+      )}
 
-          {!emailVerified && (
-            <div className="mt-4 flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                Your email address is not verified yet. Daily challenge email subscriptions cannot be
-                enabled until your email is verified.
-              </div>
-            </div>
-          )}
+      {error && (
+        <div className="mb-4">
+          <ErrorState message={error} />
+        </div>
+      )}
 
-          {error && (
-            <div role="alert" className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-              {error}
-            </div>
-          )}
-
-          {success && (
-            <div className="mt-4 flex items-center gap-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              <CheckCircle2 className="h-4 w-4" />
-              {success}
-            </div>
-          )}
-
+      <div className="space-y-6">
+        <Card>
+          <h2 className="text-sm font-semibold text-[var(--text-main)]">Profile &amp; Email Preferences</h2>
           {loadingProfile ? (
-            <p className="mt-6 text-sm text-slate-500">Loading profile...</p>
+            <div className="mt-4 space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
           ) : (
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+            <form onSubmit={handleSubmit} className="mt-4 space-y-5 max-w-xl">
               <div>
-                <label htmlFor="leetcodeUsername" className="block text-xs font-medium text-slate-700">
+                <label htmlFor="leetcodeUsername" className="block text-xs font-medium text-[var(--text-main)]">
                   LeetCode Username
                 </label>
                 <div className="mt-1 flex flex-wrap gap-2">
@@ -182,87 +158,96 @@ export default function ProfileSetup() {
                     value={leetcodeUsername}
                     onChange={(e) => setLeetcodeUsername(e.target.value)}
                     placeholder="student_leetcode"
-                    className="flex-1 min-w-[200px] rounded border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-700 focus:outline-none"
+                    className="min-w-[200px] flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-main)] focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
                   />
                   {hasProfile && (
-                    <button
-                      type="button"
-                      disabled={verifying || saving}
-                      onClick={handleVerifyUsername}
-                      className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
-                    >
+                    <Button variant="secondary" disabled={verifying || saving} onClick={handleVerifyUsername}>
                       <ShieldCheck className="h-4 w-4" />
                       {verifying ? 'Checking...' : verificationStatus === 'UNAVAILABLE' ? 'Retry verification' : 'Verify username'}
-                    </button>
+                    </Button>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Public profile status:{' '}
-                  <span className="font-medium text-slate-700">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <Badge tone={verificationStatus === 'FOUND' ? 'success' : verificationStatus === 'NOT_FOUND' ? 'danger' : 'neutral'}>
                     {verificationStatus === 'FOUND'
-                      ? 'Public profile found (existence does not prove account ownership)'
+                      ? 'Public profile found'
                       : verificationStatus === 'NOT_FOUND'
                       ? 'Profile not found'
                       : verificationStatus === 'UNAVAILABLE'
-                      ? 'Verification unavailable — please retry'
+                      ? 'Unavailable'
                       : leetcodeUsernameVerified
                       ? 'Verified'
-                      : 'Not verified yet'}
-                  </span>
-                  {verifiedAt && ` · Last checked ${new Date(verifiedAt).toLocaleString('en-IN')}`}
-                </p>
+                      : 'Unverified'}
+                  </Badge>
+                  {verifiedAt && <span>Last checked {new Date(verifiedAt).toLocaleString('en-IN')}</span>}
+                </div>
                 {verificationMessage && (
-                  <p className="mt-1 text-[11px] text-slate-600">{verificationMessage}</p>
+                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{verificationMessage}</p>
                 )}
               </div>
 
-              <div className="space-y-3 border-t border-slate-100 pt-4">
-                <p className="text-xs font-medium text-slate-700">Daily Question Email Preferences</p>
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
+                <p className="text-xs font-medium text-[var(--text-main)]">Daily Challenge Email Subscriptions</p>
 
-                <label className="flex items-start gap-2.5 text-sm text-slate-800">
+                <label className="flex items-start gap-2.5 text-sm text-[var(--text-main)]">
                   <input
                     type="checkbox"
                     checked={leetcodeEmailEnabled}
                     disabled={!emailVerified && !leetcodeEmailEnabled}
                     onChange={(e) => setLeetcodeEmailEnabled(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-slate-300"
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-[#6366F1] focus:ring-indigo-500"
                   />
                   <span>
                     <span className="font-medium">LeetCode daily challenge email</span>
-                    <span className="block text-xs text-slate-500">
-                      Separate HTML email delivered daily once Phase 6 scheduling is active.
+                    <span className="block text-xs text-[var(--text-secondary)]">
+                      Sent separately at 7:00 AM IST when scheduling is enabled.
                     </span>
                   </span>
                 </label>
 
-                <label className="flex items-start gap-2.5 text-sm text-slate-800">
+                <label className="flex items-start gap-2.5 text-sm text-[var(--text-main)]">
                   <input
                     type="checkbox"
                     checked={gfgEmailEnabled}
                     disabled={!emailVerified && !gfgEmailEnabled}
                     onChange={(e) => setGfgEmailEnabled(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-slate-300"
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-[#6366F1] focus:ring-indigo-500"
                   />
                   <span>
-                    <span className="font-medium">GeeksforGeeks daily challenge email</span>
-                    <span className="block text-xs text-slate-500">
-                      Separate HTML email for GeeksforGeeks Problem of the Day.
+                    <span className="font-medium">GeeksforGeeks Problem of the Day email</span>
+                    <span className="block text-xs text-[var(--text-secondary)]">
+                      Sent independently of LeetCode emails.
                     </span>
                   </span>
                 </label>
               </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-              >
+              <Button type="submit" disabled={saving}>
                 {saving ? 'Saving...' : hasProfile ? 'Save preferences' : 'Create profile'}
-              </button>
+              </Button>
             </form>
           )}
-        </div>
-      </main>
-    </div>
+        </Card>
+
+        <Card>
+          <h2 className="text-sm font-semibold text-[var(--text-main)]">Appearance</h2>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">Choose how CodePulse looks on this device.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {['light', 'dark', 'system'].map((option) => (
+              <Button
+                key={option}
+                variant={theme === option ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setTheme(option)}
+                className="capitalize"
+              >
+                {theme === option && <CheckCircle2 className="h-3.5 w-3.5" />}
+                {option}
+              </Button>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </StudentLayout>
   );
 }
